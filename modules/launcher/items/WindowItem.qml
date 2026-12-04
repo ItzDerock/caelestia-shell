@@ -18,9 +18,7 @@ Item {
 
     function onClicked(): void {
         const addr = root.modelData?.address;
-        Hypr.dispatch(Hypr.usingLua
-            ? `hl.dsp.focus({ window = "address:0x${addr}" })`
-            : `focuswindow address:0x${addr}`);
+        Hypr.dispatch(`hl.dsp.focus({ window = ${Hypr.luaString(`address:0x${addr}`)} })`);
         root.screenState.launcher = false;
     }
 
