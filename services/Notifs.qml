@@ -22,6 +22,15 @@ Singleton {
 
     property bool loaded
 
+    // Shared by every NotifData: a per-notification binding re-evaluates on each toplevel update,
+    // once per stored notification, which with a long history dominates idle CPU.
+    readonly property bool focusedHasFullscreen: {
+        const specialWs = Hypr.focusedSpecialWorkspace;
+        if (specialWs)
+            return specialWs.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1);
+        return Hypr.focusedMonitor?.activeWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false;
+    }
+
     function hasFullscreen(): bool {
         for (const monitor of Hypr.monitors.values) {
             if (monitor?.activeWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1))

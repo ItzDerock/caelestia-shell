@@ -53,13 +53,7 @@ QtObject {
     property bool hasActionIcons
     property list<var> actions
 
-    readonly property bool hasFullscreen: {
-        const monitor = Hypr.focusedMonitor;
-        const specialWs = Hypr.focusedSpecialWorkspace;
-        if (specialWs)
-            return specialWs.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1);
-        return monitor?.activeWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false;
-    }
+    readonly property bool hasFullscreen: Notifs.focusedHasFullscreen
 
     readonly property Timer timer: Timer {
         running: true
