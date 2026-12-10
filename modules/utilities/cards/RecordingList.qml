@@ -108,7 +108,7 @@ ColumnLayout {
                 onClicked: {
                     root.screenState.utilities = false;
                     root.screenState.sidebar = false;
-                    Quickshell.execDetached([...GlobalConfig.general.apps.playback, recording.modelData.path]);
+                    AppLauncher.launch([...GlobalConfig.general.apps.playback, recording.modelData.path], "");
                 }
             }
 
@@ -118,7 +118,7 @@ ColumnLayout {
                 onClicked: {
                     root.screenState.utilities = false;
                     root.screenState.sidebar = false;
-                    Quickshell.execDetached([...GlobalConfig.general.apps.explorer, recording.modelData.path]);
+                    AppLauncher.launch([...GlobalConfig.general.apps.explorer, recording.modelData.path], "");
                 }
             }
 
