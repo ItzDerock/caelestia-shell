@@ -19,8 +19,21 @@ StyledRect {
     readonly property bool hasImage: modelData.image.length > 0
     readonly property bool hasAppIcon: modelData.appIcon.length > 0
     readonly property int bodyTextFormat: /[<*_`#\[\]]/.test(modelData.body) ? Text.MarkdownText : Text.PlainText
-    readonly property int nonAnimHeight: summary.implicitHeight + (root.expanded ? Tokens.spacing.extraSmall * 2 + appName.height + body.height + actions.height + actions.anchors.topMargin : bodyPreview.height) + inner.anchors.margins * 2
+    readonly property int nonAnimHeight: summary.implicitHeight + (root.expanded ? Tokens.spacing.extraSmall * 2 + appName.height + body.height + stackedActions.height + stackedActions.anchors.topMargin + actions.height + actions.anchors.topMargin : bodyPreview.height) + inner.anchors.margins * 2
     property bool expanded: Config.notifs.openExpanded
+    readonly property color buttonColour: modelData.urgency === NotificationUrgency.Critical ? Colours.palette.m3secondary : Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
+    readonly property color buttonOnColour: modelData.urgency === NotificationUrgency.Critical ? Colours.palette.m3onSecondary : Colours.palette.m3onSurfaceVariant
+    // ButtonRow splits leftover width equally, so actions go inline only if the widest
+    // label fits its equal share; otherwise each gets its own full-width row.
+    readonly property bool inlineActions: {
+        const acts = modelData.actions;
+        if (acts.length === 0)
+            return true;
+        const font = actionMetrics.font; // Re-evaluate when the font changes
+        const share = (actions.width - closeBtn.implicitWidth - copyBtn.implicitWidth - actions.spacing * (acts.length + 1)) / acts.length;
+        const widest = Math.max(...acts.map(a => Math.ceil(actionMetrics.advanceWidth(a.text))));
+        return widest + Tokens.padding.medium * 2 <= share;
+    }
 
     color: root.modelData.urgency === NotificationUrgency.Critical ? Colours.palette.m3secondaryContainer : Colours.tPalette.m3surfaceContainer
     radius: Tokens.rounding.large
@@ -447,12 +460,59 @@ StyledRect {
                 }
             }
 
+            FontMetrics {
+                id: actionMetrics
+
+                font: Tokens.font.body.small
+            }
+
+            Column {
+                id: stackedActions
+
+                anchors.left: body.left
+                anchors.right: body.right
+                anchors.top: body.bottom
+                anchors.topMargin: root.inlineActions ? 0 : Tokens.spacing.small
+
+                spacing: Tokens.spacing.extraSmall
+                opacity: root.expanded ? 1 : 0
+
+                Behavior on opacity {
+                    Anim {
+                        type: Anim.DefaultEffects
+                    }
+                }
+
+                Repeater {
+                    model: root.inlineActions ? [] : root.modelData.actions
+
+                    TextButton {
+                        required property var modelData
+
+                        width: stackedActions.width
+                        isRound: true
+                        inactiveColour: root.buttonColour
+                        inactiveOnColour: root.buttonOnColour
+                        text: modelData.text
+                        onClicked: modelData.invoke()
+
+                        label.horizontalAlignment: Text.AlignHCenter
+                        label.anchors.left: left
+                        label.anchors.right: right
+                        label.anchors.verticalCenter: verticalCenter
+                        label.anchors.centerIn: undefined
+                        label.anchors.margins: Tokens.padding.medium
+                        label.elide: Text.ElideRight
+                    }
+                }
+            }
+
             ButtonRow {
                 id: actions
 
                 anchors.left: body.left
                 anchors.right: body.right
-                anchors.top: body.bottom
+                anchors.top: stackedActions.bottom
                 anchors.topMargin: Tokens.spacing.small
 
                 spacing: Tokens.spacing.extraSmall
@@ -465,18 +525,20 @@ StyledRect {
                 }
 
                 IconButton {
+                    id: closeBtn
+
                     isRound: true
                     shapeMorph: true
-                    fillWidth: root.modelData.actions.length === 0
-                    inactiveColour: root.modelData.urgency === NotificationUrgency.Critical ? Colours.palette.m3secondary : Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
-                    inactiveOnColour: root.modelData.urgency === NotificationUrgency.Critical ? Colours.palette.m3onSecondary : Colours.palette.m3onSurfaceVariant
+                    fillWidth: !root.inlineActions || root.modelData.actions.length === 0
+                    inactiveColour: root.buttonColour
+                    inactiveOnColour: root.buttonOnColour
                     icon: "close"
                     padding: Tokens.padding.extraSmall
                     onClicked: root.modelData.close()
                 }
 
                 Repeater {
-                    model: root.modelData.actions
+                    model: root.inlineActions ? root.modelData.actions : []
 
                     TextButton {
                         required property var modelData
@@ -484,8 +546,8 @@ StyledRect {
                         isRound: true
                         shapeMorph: true
                         fillWidth: true
-                        inactiveColour: root.modelData.urgency === NotificationUrgency.Critical ? Colours.palette.m3secondary : Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
-                        inactiveOnColour: root.modelData.urgency === NotificationUrgency.Critical ? Colours.palette.m3onSecondary : Colours.palette.m3onSurfaceVariant
+                        inactiveColour: root.buttonColour
+                        inactiveOnColour: root.buttonOnColour
                         text: modelData.text
                         onClicked: modelData.invoke()
 
@@ -500,11 +562,13 @@ StyledRect {
                 }
 
                 IconButton {
+                    id: copyBtn
+
                     isRound: true
                     shapeMorph: true
-                    fillWidth: root.modelData.actions.length === 0
-                    inactiveColour: root.modelData.urgency === NotificationUrgency.Critical ? Colours.palette.m3secondary : Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
-                    inactiveOnColour: root.modelData.urgency === NotificationUrgency.Critical ? Colours.palette.m3onSecondary : Colours.palette.m3onSurfaceVariant
+                    fillWidth: !root.inlineActions || root.modelData.actions.length === 0
+                    inactiveColour: root.buttonColour
+                    inactiveOnColour: root.buttonOnColour
                     icon: copyTimer.running ? "inventory" : "content_copy"
                     padding: Tokens.padding.extraSmall
                     onClicked: {

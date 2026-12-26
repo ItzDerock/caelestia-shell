@@ -158,11 +158,7 @@ QtObject {
         }
 
         function onActionsChanged(): void {
-            notif.actions = (notif.notification.actions as Array).map(a => ({
-                        identifier: a.identifier,
-                        text: a.text,
-                        invoke: () => a.invoke()
-                    }));
+            notif.updateActions();
         }
 
         function onHintsChanged(): void {
@@ -170,6 +166,16 @@ QtObject {
         }
 
         target: notif.notification
+    }
+
+    // The spec lets the "default" action (invoked by clicking the notification) carry
+    // an empty label, which would render as a blank button.
+    function updateActions(): void {
+        actions = (notification.actions as Array).map(a => ({
+                    identifier: a.identifier,
+                    text: a.text || (a.identifier === "default" ? Tr.tr("Open") : a.identifier),
+                    invoke: () => a.invoke()
+                }));
     }
 
     function updateTimeStr(): void {
@@ -233,10 +239,6 @@ QtObject {
         resident = notification.resident;
         hasActionIcons = notification.hasActionIcons;
 
-        actions = (notification.actions as Array).map(a => ({
-                    identifier: a.identifier,
-                    text: a.text,
-                    invoke: () => a.invoke()
-                }));
+        updateActions();
     }
 }

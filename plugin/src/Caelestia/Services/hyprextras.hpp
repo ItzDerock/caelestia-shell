@@ -4,6 +4,7 @@
 #include <qobject.h>
 #include <qqmlintegration.h>
 #include <qsharedpointer.h>
+#include <qtimer.h>
 #include <qvariant.h>
 
 namespace caelestia::shell::services::hypr {
@@ -41,6 +42,9 @@ private:
     QString m_eventSocket;
     QLocalSocket* m_socket;
     bool m_socketValid;
+    QTimer* m_reconnectTimer;
+    int m_reconnectDelay;
+    bool m_reconnecting;
 
     QVariantHash m_options;
     HyprDevices* const m_devices;

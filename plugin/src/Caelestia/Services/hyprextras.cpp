@@ -1,5 +1,6 @@
 #include "hyprextras.hpp"
 
+#include <algorithm>
 #include <qdir.h>
 #include <qjsonarray.h>
 #include <qlocalsocket.h>
@@ -22,6 +23,9 @@ HyprExtras::HyprExtras(QObject* parent)
     : QObject(parent)
     , m_socket(nullptr)
     , m_socketValid(false)
+    , m_reconnectTimer(nullptr)
+    , m_reconnectDelay(0)
+    , m_reconnecting(false)
     , m_devices(new HyprDevices(this)) {
     const auto his = qEnvironmentVariable("HYPRLAND_INSTANCE_SIGNATURE");
     if (his.isEmpty()) {
@@ -50,6 +54,12 @@ HyprExtras::HyprExtras(QObject* parent)
     QObject::connect(m_socket, &QLocalSocket::errorOccurred, this, &HyprExtras::socketError);
     QObject::connect(m_socket, &QLocalSocket::stateChanged, this, &HyprExtras::socketStateChanged);
     QObject::connect(m_socket, &QLocalSocket::readyRead, this, &HyprExtras::readEvent);
+
+    m_reconnectTimer = new QTimer(this);
+    m_reconnectTimer->setSingleShot(true);
+    QObject::connect(m_reconnectTimer, &QTimer::timeout, this, [this] {
+        m_socket->connectToServer(m_eventSocket, QLocalSocket::ReadOnly);
+    });
 
     m_socket->connectToServer(m_eventSocket, QLocalSocket::ReadOnly);
 }
@@ -153,7 +163,9 @@ void HyprExtras::refreshDevices() {
 }
 
 void HyprExtras::socketError(QLocalSocket::LocalSocketError error) const {
-    if (!m_socketValid) {
+    if (m_reconnecting) {
+        qCDebug(lcHypr) << "socketError: unable to reconnect to Hyprland event socket:" << error;
+    } else if (!m_socketValid) {
         qCWarning(lcHypr) << "socketError: unable to connect to Hyprland event socket:" << error;
     } else {
         qCWarning(lcHypr) << "socketError: Hyprland event socket error:" << error;
@@ -161,8 +173,27 @@ void HyprExtras::socketError(QLocalSocket::LocalSocketError error) const {
 }
 
 void HyprExtras::socketStateChanged(QLocalSocket::LocalSocketState state) {
-    if (state == QLocalSocket::UnconnectedState && m_socketValid) {
+    if (state == QLocalSocket::ConnectedState) {
+        if (m_reconnecting) {
+            m_reconnecting = false;
+            m_reconnectDelay = 0;
+            qCInfo(lcHypr) << "socketStateChanged: reconnected to Hyprland event socket.";
+
+            // Events sent while disconnected are lost, so re-query the state they would have refreshed.
+            refreshOptions();
+            refreshDevices();
+        }
+    } else if (m_socketValid) {
+        // A socket closed by Hyprland passes through ClosingState before UnconnectedState.
         qCWarning(lcHypr) << "socketStateChanged: Hyprland event socket disconnected.";
+        m_reconnecting = true;
+    }
+
+    if (state == QLocalSocket::UnconnectedState && m_reconnecting) {
+        // Hyprland drops event clients that fall behind; retry fast, back off if Hyprland is gone.
+        m_reconnectDelay = std::clamp(m_reconnectDelay * 2, 100, 5000);
+        qCInfo(lcHypr) << "socketStateChanged: reconnecting to Hyprland event socket in" << m_reconnectDelay << "ms.";
+        m_reconnectTimer->start(m_reconnectDelay);
     }
 
     m_socketValid = state == QLocalSocket::ConnectedState;
