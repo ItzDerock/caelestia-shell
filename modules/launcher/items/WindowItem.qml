@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Widgets
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.services
 
@@ -64,7 +65,7 @@ Item {
 
                 text: ws ? `Workspace ${ws.id} on ${monitorName}` : ""
                 font: Tokens.font.body.small
-                color: Colours.palette.m3outline
+                color: Colours.palette.outline
                 elide: Text.ElideRight
                 width: parent.width
             }
